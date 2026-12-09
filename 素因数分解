@@ -1,0 +1,149 @@
+#https://github.com/dy-atcoder/ai-sourcecode
+#素因数分解(,約数列挙)
+import math
+class PrimeFactorizer:
+    """
+    最小素因数テーブル（SPF / OSA_k法）による高速素因数分解・約数列挙
+    目安: 上界 max_n <= 10^6 ~ 10^7、クエリ数が多い場合
+    前処理: O(N log log N) / 素因数分解: O(log x) / 約数列挙: O(d(x))
+    """
+    def __init__(self, max_n: int):
+        self.max_n = max_n
+        limit = math.isqrt(max_n)
+        is_prime_small = bytearray([1]) * (limit + 1)
+        if limit >= 0:
+            is_prime_small[0] = 0
+        if limit >= 1:
+            is_prime_small[1] = 0
+        for i in range(2, math.isqrt(limit) + 1):
+            if is_prime_small[i]:
+                is_prime_small[i * i : limit + 1 : i] = bytearray(
+                    len(range(i * i, limit + 1, i))
+                )
+        small_primes = [i for i, flag in enumerate(is_prime_small) if flag]
+        spf = list(range(max_n + 1))
+        for p in reversed(small_primes):
+            spf[p * p : max_n + 1 : p] = [p] * ((max_n - p * p) // p + 1)
+        self.spf = spf
+    def is_prime(self, n: int) -> bool:
+        return n >= 2 and self.spf[n] == n
+    def get_primes(self) -> list[int]:
+        """max_n 以下の素数リストを返す"""
+        return [i for i in range(2, self.max_n + 1) if self.spf[i] == i]
+    def factorize(self, n: int, with_exp: bool = False) -> list:
+        """
+        n を素因数分解する（昇順）
+        - with_exp=False: [2, 2, 3]
+        - with_exp=True : [[2, 2], [3, 1]]
+        """
+        if n < 2:
+            return []
+        spf = self.spf
+        res = []
+        if not with_exp:
+            while n > 1:
+                p = spf[n]
+                res.append(p)
+                n //= p
+        else:
+            while n > 1:
+                p = spf[n]
+                cnt = 1
+                n //= p
+                while spf[n] == p:
+                    n //= p
+                    cnt += 1
+                res.append([p, cnt])
+        return res
+    def divisors(self, n: int, sort: bool = True) -> list[int]:
+        """
+        n の正の約数をすべて列挙する
+        - sort=True : 昇順ソートして返す（デフォルト）
+        - sort=False: ソートを省略してさらに高速化
+        """
+        if n <= 0:
+            return []
+        divs = [1]
+        for p, e in self.factorize(n, with_exp=True):
+            cur = divs
+            for _ in range(e):
+                cur = [d * p for d in cur]
+                divs.extend(cur)
+        if sort:
+            divs.sort()
+        return divs
+class LargePrimeFactorizer:
+    """
+    sqrt(max_n) までの素数配列を使った試し割りによる素因数分解・約数列挙
+    目安: 上界 max_n <= 10^12 程度、クエリ数が少〜中規模の場合
+    前処理: O(sqrt(N) log log sqrt(N)) / 素因数分解: O(sqrt(x) / log x)
+    """
+    def __init__(self, max_n: int):
+        self.max_n = max_n
+        limit = math.isqrt(max_n)
+        is_prime = bytearray([1]) * (limit + 1)
+        if limit >= 0:
+            is_prime[0] = 0
+        if limit >= 1:
+            is_prime[1] = 0
+        for i in range(2, math.isqrt(limit) + 1):
+            if is_prime[i]:
+                is_prime[i * i : limit + 1 : i] = bytearray(
+                    len(range(i * i, limit + 1, i))
+                )
+        self.primes = [i for i, flag in enumerate(is_prime) if flag]
+    def factorize(self, n: int, with_exp: bool = False) -> list:
+        """
+        n を素因数分解する（昇順）
+        - with_exp=False: [2, 2, 3]
+        - with_exp=True : [[2, 2], [3, 1]]
+        """
+        if n < 2:
+            return []
+        res = []
+        for p in self.primes:
+            if p * p > n:
+                break
+            if n % p == 0:
+                if with_exp:
+                    cnt = 0
+                    while n % p == 0:
+                        n //= p
+                        cnt += 1
+                    res.append([p, cnt])
+                else:
+                    while n % p == 0:
+                        n //= p
+                        res.append(p)
+        if n > 1:
+            res.append([n, 1] if with_exp else n)
+        return res
+    def divisors(self, n: int, sort: bool = True) -> list[int]:
+        """
+        n の正の約数をすべて列挙する
+        - sort=True : 昇順ソートして返す（デフォルト）
+        - sort=False: ソートを省略してさらに高速化
+        """
+        if n <= 0:
+            return []
+        divs = [1]
+        for p, e in self.factorize(n, with_exp=True):
+            cur = divs
+            for _ in range(e):
+                cur = [d * p for d in cur]
+                divs.extend(cur)
+        if sort:
+            divs.sort()
+        return divs
+
+
+# --- 使用例 ---
+if __name__ == "__main__":
+    pf = PrimeFactorizer(10**6)
+    print(pf.factorize(360))                 # [2, 2, 2, 3, 3, 5]
+    print(pf.factorize(360, with_exp=True))  # [[2, 3], [3, 2], [5, 1]]
+    print(pf.divisors(36))                   # [1, 2, 3, 4, 6, 9, 12, 18, 36]
+    print(pf.divisors(1))                    # [1]
+
+    lpf = LargePrimeFactorizer(10**12)
+    print(lpf.divisors(10**12))              # 10^12 の全169個の約数を昇順で出力
