@@ -91,7 +91,20 @@ class LargePrimeFactorizer:
                 is_prime[i * i : limit + 1 : i] = bytearray(
                     len(range(i * i, limit + 1, i))
                 )
+        self.limit = limit
+        self._is_prime_small = is_prime
         self.primes = [i for i, flag in enumerate(is_prime) if flag]
+    def is_prime(self, n: int) -> bool:
+        if n < 2:
+            return False
+        if n <= self.limit:
+            return bool(self._is_prime_small[n])
+        for p in self.primes:
+            if p * p > n:
+                break
+            if n % p == 0:
+                return False
+        return True
     def factorize(self, n: int, with_exp: bool = False) -> list:
         """
         n を素因数分解する（昇順）
